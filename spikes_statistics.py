@@ -21,23 +21,60 @@ from scipy.integrate import trapezoid as trapz
 
 
   
-def get_spikes(rbr_smpl, METHOD='Nathan'):
+def get_spikes(bbp):
+    
     ## Estimate spikes by removing median +/- minimum value
+    
+    baseline = np.nanpercentile(bbp, 5)
+    
+    # noise = 1.2e-5 # [1/m]  
+    noise =  np.nanpercentile(bbp, 50) - baseline# [1/m]  
 
-    half_noise = np.median(rbr_smpl) - np.min(rbr_smpl)
+
+    spikes = bbp - baseline
+    
+    # keep only spikes that are larger than noise
+    spikes[np.where(spikes < noise)[0]] = np.nan
+        
+    # select only maximum values of consecutive spikes
+    spikes_max = copy.deepcopy(spikes) * np.nan
+
+    idx = 0
+
+    icontig = []
+
+    for idx in range(spikes.size):
+        # print(f'{idx:03}, {rbr_spikes[idx]:.5f}, {rbr_spikes_max[idx]:.5f}')
+
+        if ~np.isnan(spikes[idx]):
+            icontig.append(idx)
+
+        else:
+            # print(np.size(np.asarray(icontig)))
+            if np.size(np.asarray(icontig)) == 0:
+                continue
+
+            else: # here we should be at the end of the cluster of contiguous spikes
+                ispike2report = np.argmax(spikes[icontig])
+                spikes_max[icontig[ispike2report]] = spikes[icontig[ispike2report]]
+                # print(f'----------------{icontig[ispike2report]:03},   {rbr_spikes[icontig[ispike2report]]:.5f}')
+                icontig = []  
+                
+    
+    return spikes, baseline, noise, spikes_max
 
 
-    if METHOD=='Nathan':
-        
-        rbr_spikes = rbr_smpl - np.median(rbr_smpl) 
-        rbr_spikes[np.where(rbr_spikes < half_noise)[0]] = np.nan
-        
-    else:
-        
-        rbr_spikes = rbr_smpl - np.median(rbr_smpl) - half_noise
-        rbr_spikes[np.where(rbr_spikes < 0)[0]] = np.nan
-            
-    return rbr_spikes
+
+  
+def get_baseline_and_noise(bbp):
+    
+    ## Estimate baseline    
+    baseline = np.nanpercentile(bbp, 5)
+    
+    ## Estimate noise
+    noise =  np.nanpercentile(bbp, 50) - baseline # [1/m]  
+
+    return baseline, noise
 
 
 
